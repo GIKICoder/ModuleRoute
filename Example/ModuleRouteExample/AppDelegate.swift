@@ -11,67 +11,60 @@ import ModuleRoute
 @main
 class AppDelegate: UIResponder, UIApplicationDelegate {
 
-    public lazy var myServiceLocator = startServiceLocator()
-//    {
-////      AppModule()
-//    }
-    private var navigator: MRNavigator!
-    
-    
-    func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        setupRoute()
-      
+    func application(_ application: UIApplication,
+                     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        setupNavigator()
         return true
     }
 
-    private func setupServiceLocator() async {
-        await myServiceLocator.build()
-    }
-    
-    private func setupRoute() {
-        navigator = MRNavigator(serviceLocator:myServiceLocator)
-        navigator.register(DetailInterface.self, routes: DetailModule.supportedRoutes) {
+    private func setupNavigator() {
+        let navigator = MRNavigator.setup(serviceLocator: startServiceLocator())
+
+        // 注册模块——同时自动注册 DetailRoute、ChatRoute 的 URL pattern
+        // DetailRoute.urlPattern = "myapp://detail/:detailId"
+        // ChatRoute.urlPattern   = "myapp://chat/:chatId"
+        navigator.register(DetailModule.self, routes: DetailModule.supportedRoutes) {
             DetailModule()
         }
-        navigator.register(ChatInterface.self, routes: ChatModule.supportedRoutes) {
+        navigator.register(ChatModule.self, routes: ChatModule.supportedRoutes) {
             ChatModule()
         }
-        
-//        navigator.register(interfaceType: DetailInterface.self, moduleType: DetailModule.self)
-//        navigator.register(moduleType: DetailModule.self)
-//        navigator.register(moduleType: ChatModule.self)
+
+        // 兜底 handler：仅在自动路由匹配失败时触发
+        // 适用于无法用 pattern 描述的逻辑，如需要鉴权再决定跳转目标
+        navigator.registerFallbackDeepLinkHandler(scheme: "myapp") { url in
+            // 自定义兜底逻辑，返回 nil 则放弃处理
+            return nil
+        }
     }
 
+    // MARK: - Custom URL Scheme (Deep Link)
+
+    func application(_ app: UIApplication,
+                     open url: URL,
+                     options: [UIApplication.OpenURLOptionsKey: Any] = [:]) -> Bool {
+        // 一行处理所有 Deep Link，MRURLRoutable 路由自动匹配
+        return MRNavigator.default.handleDeepLink(url)
+    }
+
+    // MARK: - Universal Link (NSUserActivity)
+
+    func application(_ application: UIApplication,
+                     continue userActivity: NSUserActivity,
+                     restorationHandler: @escaping ([UIUserActivityRestoring]?) -> Void) -> Bool {
+        // 一行处理所有 Universal Link
+        return MRNavigator.default.handleUniversalLink(userActivity)
+    }
 
     // MARK: UISceneSession Lifecycle
 
-    func application(_ application: UIApplication, configurationForConnecting connectingSceneSession: UISceneSession, options: UIScene.ConnectionOptions) -> UISceneConfiguration {
-        // Called when a new scene session is being created.
-        // Use this method to select a configuration to create the new scene with.
+    func application(_ application: UIApplication,
+                     configurationForConnecting connectingSceneSession: UISceneSession,
+                     options: UIScene.ConnectionOptions) -> UISceneConfiguration {
         return UISceneConfiguration(name: "Default Configuration", sessionRole: connectingSceneSession.role)
     }
 
-    func application(_ application: UIApplication, didDiscardSceneSessions sceneSessions: Set<UISceneSession>) {
-        // Called when the user discards a scene session.
-        // If any sessions were discarded while the application was not running, this will be called shortly after application:didFinishLaunchingWithOptions.
-        // Use this method to release any resources that were specific to the discarded scenes, as they will not return.
-    }
-    
-   
-}
-
-
-class AppModule: ServiceLocatorModule {
-
-    override func build() {
-        single(DetailInterface.self) {
-            DetailModule()
-        }
-//        single {
-//            ChatModule()
-//        }
-        single(ChatInterface.self) {
-            ChatModule()
-        }
+    func application(_ application: UIApplication,
+                     didDiscardSceneSessions sceneSessions: Set<UISceneSession>) {
     }
 }

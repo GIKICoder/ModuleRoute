@@ -59,14 +59,32 @@ public class ServiceLocator {
     public func resolve<T>(_ file: String = #file, _ fileId: String = #fileID, _ function: String = #function, _ line: Int = #line) throws -> T {
         let key = String(describing: T.self)
         Self.log("[\(file)][resolve] \(key) by \(fileId)#\(function):\(line)")
-        
+
+        singleLock.lock()
+        defer { singleLock.unlock() }
+
+        // 已构建的单例
         if let singletonInstance = singletons[key] as? T {
             return singletonInstance
-        } else if let factoryInstance = factories[key]?() as? T {
-            return factoryInstance
-        } else {
-            throw ResolutionError(message: "No registered factory for \(key)")
         }
+
+        // 懒构建：如果在 singletonFactories 中找到但尚未构建，同步构建并缓存
+        if let index = singletonFactories.firstIndex(where: { $0.key == key }) {
+            let instance = singletonFactories[index].factory()
+            singletons[key] = instance
+            if let typed = instance as? T {
+                return typed
+            }
+        }
+
+        // 非单例工厂
+        factoryLock.lock()
+        defer { factoryLock.unlock() }
+        if let factoryInstance = factories[key]?() as? T {
+            return factoryInstance
+        }
+
+        throw ResolutionError(message: "No registered factory for \(key)")
     }
     
     /// Registers a module with the service locator

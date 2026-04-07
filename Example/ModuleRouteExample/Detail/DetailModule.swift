@@ -10,26 +10,27 @@ import ModuleRoute
 import UIKit
 
 protocol DetailInterface: MRModule {
-    
 }
 
 class DetailModule: DetailInterface {
-    
-    @MRInject var navigator: MRNavigator
-    
+
     static var supportedRoutes: [MRRoute.Type] = [
-        DetailRoute.self
+        DetailRoute.self,
+        ArticleRoute.self,   // Universal Link 路由也由 DetailModule 处理
     ]
-    public init() {
-        
-    }
+
+    public init() {}
 
     public func handle(route: MRRoute) -> RouteResult {
-
         switch route {
-        case is DetailRoute:
-            let detail = DetailViewController()
-            return .navigator(detail)
+        case let r as DetailRoute:
+            let vc = DetailViewController()
+            // vc.configure(detailId: r.detailId)
+            return .navigator(vc)
+        case let r as ArticleRoute:
+            let vc = DetailViewController()
+            // vc.configure(articleId: r.articleId, preview: r.preview)
+            return .navigator(vc)
         default:
             return .none
         }
